@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Медиа и файловый шлюз</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 30px auto; padding: 0 20px; background: #f9f9f9; }
+    h1 { color: #2c3e50; }
+    .block { background: white; border: 1px solid #ddd; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+    h2 { margin-top: 0; color: #34495e; }
+    .file-item { margin: 10px 0; font-size: 16px; }
+    button { background: #27ae60; color: white; border: none; padding: 12px 24px; cursor: pointer; border-radius: 4px; font-size: 16px; margin-top: 10px; }
+    button:hover { background: #219150; }
+    video, audio { width: 100%; margin-top: 15px; border-radius: 4px; }
+    a { color: #2980b9; text-decoration: none; cursor: pointer; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <h1>🎬 Медиа и файловый шлюз (Node.js Streams)</h1>
+
+  <div class="block">
+    <h2>📺 Медиаплеер (с поддержкой перемотки)</h2>
+    <div id="media-list">Загрузка списка медиа...</div>
+    <div id="player"></div>
+  </div>
+
+  <div class="block">
+    <h2>📦 Архиватор файлов (ZIP на лету)</h2>
+    <form id="archive-form">
+      <div id="files-list">Загрузка списка файлов...</div>
+      <button type="submit">⬇️ Скачать выбранные в ZIP</button>
+    </form>
+  </div>
+
+  <script>
+    async function loadMedia() {
+      const res = await fetch('/api/media');
+      const files = await res.json();
+      const container = document.getElementById('media-list');
+
+      if (files.length === 0) {
+        container.innerHTML = '<p>Папка media пустая</p>';
+        return;
+      }
+
+      container.innerHTML = files.map(f => {
+        const isVideo = /\.(mp4|webm)$/i.test(f.name);
+        const isAudio = /\.(mp3|ogg|wav)$/i.test(f.name);
+        if (isVideo || isAudio) {
+          return `<p><a onclick="playMedia('${f.name}', '${isVideo ? 'video' : 'audio'}')">▶ Воспроизвести ${f.name}</a></p>`;
+        }
+        return `<p>${f.name} (формат не поддерживается браузером)</p>`;
+      }).join('');
+    }
+
+    function playMedia(filename, tag) {
+      const player = document.getElementById('player');
+      const url = `/api/stream/${encodeURIComponent(filename)}`;
+      player.innerHTML = `<${tag} controls src="${url}"></${tag}>`;
+    }
+
+    async function loadFiles() {
+      const res = await fetch('/api/files');
+      const files = await res.json();
+      const container = document.getElementById('files-list');
+
+      if (files.length === 0) {
+        container.innerHTML = '<p>Папка files пустая</p>';
+        return;
+      }
+
+      container.innerHTML = files.map(f => `
+        <div class="file-item">
+          <label><input type="checkbox" name="files" value="${f.name}"> ${f.name} (${f.size})</label>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('archive-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const checkboxes = document.querySelectorAll('input[name="files"]:checked');
+      if (checkboxes.length === 0) {
+        alert('Выберите хотя бы один файл!');
+        return;
+      }
+      const params = new URLSearchParams();
+      checkboxes.forEach(cb => params.append('files', cb.value));
+      window.location.href = `/api/archive?${params.toString()}`;
+    });
+
+    loadMedia();
+    loadFiles();
+  </script>
+</body>
+</html>
